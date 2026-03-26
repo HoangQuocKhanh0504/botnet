@@ -1,0 +1,851 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>KPC Remote Desktop Pro</title>
+    <link rel="icon" href="img/GD.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        :root {
+            --bg-primary: #0a0c10;
+            --bg-secondary: #111316;
+            --bg-tertiary: #1a1d24;
+            --accent: #00f5a0;
+            --accent-glow: rgba(0, 245, 160, 0.3);
+            --accent-blue: #2d7aff;
+            --accent-purple: #8b5cf6;
+            --danger: #ff4d4d;
+            --warning: #ffb347;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border: rgba(255, 255, 255, 0.08);
+            --shadow: 0 8px 32px rgba(0, 0, 0, 0.4);
+            --key-bg: #252a35;
+            --key-hover: #2d7aff;
+            --sidebar-width: 380px;
+        }
+
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            overflow: hidden;
+            height: 100vh;
+        }
+
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: var(--bg-secondary); }
+        ::-webkit-scrollbar-thumb { background: var(--accent); border-radius: 3px; }
+
+        .app { display: flex; height: 100vh; position: relative; }
+
+        /* Sidebar */
+        .sidebar {
+            width: var(--sidebar-width);
+            background: var(--bg-secondary);
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            flex-shrink: 0;
+            z-index: 100;
+            backdrop-filter: blur(10px);
+            transition: all 0.3s ease;
+            position: relative;
+        }
+        .sidebar.collapsed { width: 0; min-width: 0; border-right: none; overflow: visible; }
+        .sidebar.collapsed .sidebar-header, .sidebar.collapsed .search-area, .sidebar.collapsed .computer-list { display: none; }
+
+        .sidebar-toggle {
+            position: fixed; left: 12px; top: 50%; transform: translateY(-50%);
+            width: 32px; height: 48px; background: var(--bg-tertiary);
+            border: 1px solid var(--border); border-left: none; border-radius: 0 12px 12px 0;
+            display: flex; align-items: center; justify-content: center; cursor: pointer;
+            z-index: 101; transition: all 0.2s; color: var(--text-secondary); font-size: 16px;
+        }
+        .sidebar-toggle:hover { background: var(--accent); color: #000; }
+        .sidebar-toggle.collapsed { left: 0; }
+
+        .sidebar-header { padding: 24px 20px; border-bottom: 1px solid var(--border); background: linear-gradient(135deg, rgba(0, 245, 160, 0.05), transparent); }
+        .logo { display: flex; align-items: center; gap: 12px; margin-bottom: 20px; }
+        .logo-icon { width: 44px; height: 44px; background: linear-gradient(135deg, var(--accent), var(--accent-blue)); border-radius: 14px; display: flex; align-items: center; justify-content: center; font-size: 24px; box-shadow: 0 0 20px var(--accent-glow); }
+        .logo-text { font-size: 22px; font-weight: 700; background: linear-gradient(135deg, var(--accent), var(--accent-blue)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; }
+        .logo-sub { font-size: 12px; color: var(--text-secondary); margin-top: 4px; }
+        .stats { display: flex; gap: 12px; margin-top: 16px; }
+        .stat-item { background: var(--bg-tertiary); padding: 8px 16px; border-radius: 40px; display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; border: 1px solid var(--border); }
+        .stat-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent); box-shadow: 0 0 6px var(--accent); }
+        .stat-dot.offline { background: var(--text-secondary); box-shadow: none; }
+
+        .search-area { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+        .search-box { position: relative; }
+        .search-box input { width: 100%; padding: 12px 16px 12px 42px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 30px; color: var(--text-primary); font-size: 14px; transition: all 0.2s; }
+        .search-box input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-glow); }
+        .search-icon { position: absolute; left: 16px; top: 50%; transform: translateY(-50%); font-size: 16px; opacity: 0.5; }
+
+        .computer-list { flex: 1; overflow-y: auto; padding: 16px; }
+        .computer-card { background: var(--bg-tertiary); border-radius: 20px; padding: 16px; margin-bottom: 12px; cursor: pointer; transition: all 0.25s ease; border: 1px solid var(--border); position: relative; overflow: hidden; }
+        .computer-card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--accent), var(--accent-blue)); transform: translateX(-100%); transition: transform 0.3s; }
+        .computer-card:hover { transform: translateX(4px); border-color: var(--accent); background: rgba(0, 245, 160, 0.05); }
+        .computer-card:hover::before { transform: translateX(0); }
+        .computer-card.active { border-color: var(--accent); background: linear-gradient(135deg, rgba(0, 245, 160, 0.1), transparent); box-shadow: 0 4px 20px rgba(0, 245, 160, 0.15); }
+        .computer-card.offline { opacity: 0.5; cursor: not-allowed; }
+        .computer-card.offline:hover { transform: none; }
+        .card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+        .computer-name { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 16px; }
+        .status-badge { display: flex; align-items: center; gap: 6px; font-size: 11px; padding: 4px 10px; border-radius: 30px; background: rgba(0, 245, 160, 0.1); }
+        .status-badge.online { color: var(--accent); }
+        .status-badge.offline { color: var(--text-secondary); background: rgba(255, 255, 255, 0.05); }
+        .status-dot-small { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); }
+        .card-details { display: flex; gap: 16px; font-size: 11px; color: var(--text-secondary); }
+        .card-details span { display: flex; align-items: center; gap: 4px; }
+
+        /* Main Content */
+        .main { flex: 1; display: flex; flex-direction: column; overflow: hidden; position: relative; background: var(--bg-primary); transition: all 0.3s ease; }
+        .top-bar { background: rgba(17, 19, 22, 0.95); backdrop-filter: blur(20px); padding: 12px 24px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; z-index: 10; }
+        .stream-info { display: flex; align-items: center; gap: 20px; flex-wrap: wrap; }
+        .menu-toggle { display: none; background: var(--bg-tertiary); border: 1px solid var(--border); padding: 8px 12px; border-radius: 12px; cursor: pointer; font-size: 18px; transition: all 0.2s; position: relative; }
+        .menu-toggle:hover { background: var(--accent); color: #000; }
+
+        /* Menu Dropdown */
+        .menu-dropdown { position: fixed; top: 70px; left: 24px; background: var(--bg-secondary); backdrop-filter: blur(20px); border-radius: 24px; border: 1px solid var(--border); box-shadow: var(--shadow); z-index: 300; opacity: 0; visibility: hidden; transform: translateY(-20px); transition: all 0.2s ease; min-width: 280px; overflow: hidden; }
+        .menu-dropdown.open { opacity: 1; visibility: visible; transform: translateY(0); }
+        .menu-section { padding: 12px 0; border-bottom: 1px solid var(--border); }
+        .menu-section:last-child { border-bottom: none; }
+        .menu-section-title { padding: 8px 16px; font-size: 11px; font-weight: 600; color: var(--accent); text-transform: uppercase; letter-spacing: 0.5px; }
+        .menu-item { padding: 10px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; transition: all 0.15s; font-size: 14px; }
+        .menu-item:hover { background: var(--bg-tertiary); padding-left: 20px; }
+        .menu-item-icon { font-size: 18px; width: 28px; }
+        .menu-item-text { flex: 1; }
+        .menu-item-shortcut { font-size: 11px; color: var(--text-secondary); font-family: monospace; }
+
+        .stream-title { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 10px; }
+        .stream-status { display: flex; align-items: center; gap: 8px; padding: 6px 14px; background: var(--bg-tertiary); border-radius: 40px; font-size: 12px; }
+        .metrics { display: flex; gap: 16px; font-family: 'Monaco', monospace; font-size: 12px; color: var(--text-secondary); }
+        .metric { display: flex; align-items: center; gap: 6px; }
+        .admin-btn { background: linear-gradient(135deg, var(--accent-purple), var(--accent-blue)); border: none; padding: 10px 24px; border-radius: 40px; color: white; font-weight: 600; font-size: 14px; cursor: pointer; display: flex; align-items: center; gap: 8px; transition: all 0.2s; box-shadow: 0 4px 12px rgba(139, 92, 246, 0.3); }
+        .admin-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 20px rgba(139, 92, 246, 0.4); }
+
+        .screen-container { flex: 1; position: relative; overflow: hidden; background: #000000; }
+        .screen-wrapper { width: 100%; height: 100%; display: flex; align-items: center; justify-content: center; overflow: auto; cursor: crosshair; }
+        #remote-screen { max-width: 100%; max-height: 100%; object-fit: contain; transition: transform 0.1s ease; user-select: none; pointer-events: auto; box-shadow: 0 0 40px rgba(0, 0, 0, 0.5); }
+
+        .empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; text-align: center; animation: fadeInUp 0.5s ease; }
+        @keyframes fadeInUp { from { opacity: 0; transform: translateY(30px); } to { opacity: 1; transform: translateY(0); } }
+        .empty-icon { width: 120px; height: 120px; background: var(--bg-tertiary); border-radius: 60px; display: flex; align-items: center; justify-content: center; font-size: 56px; margin-bottom: 24px; border: 1px solid var(--border); }
+        .empty-title { font-size: 24px; font-weight: 600; margin-bottom: 12px; }
+        .empty-desc { color: var(--text-secondary); margin-bottom: 32px; }
+        .features-grid { display: flex; gap: 20px; flex-wrap: wrap; justify-content: center; }
+        .feature-tag { background: var(--bg-tertiary); padding: 8px 20px; border-radius: 40px; font-size: 13px; border: 1px solid var(--border); }
+
+        /* Floating Action Bar */
+        .fab-container { position: fixed; bottom: 24px; right: 24px; display: flex; gap: 12px; z-index: 200; }
+        .fab { width: 52px; height: 52px; background: var(--bg-tertiary); backdrop-filter: blur(20px); border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 22px; border: 1px solid var(--border); cursor: pointer; transition: all 0.2s; box-shadow: var(--shadow); }
+        .fab:hover { transform: scale(1.08); background: var(--accent); border-color: var(--accent); }
+        .fab:active { transform: scale(0.95); }
+
+        /* Quick Actions Panel */
+        .quick-actions-wrapper { position: fixed; bottom: 24px; left: 24px; z-index: 200; }
+        .quick-actions-toggle { width: 52px; height: 52px; background: linear-gradient(135deg, var(--accent), var(--accent-blue)); border-radius: 30px; display: flex; align-items: center; justify-content: center; font-size: 24px; cursor: pointer; box-shadow: var(--shadow); transition: all 0.2s; border: none; color: #000; font-weight: bold; position: relative; overflow: hidden; }
+        .quick-actions-toggle::before { content: ''; position: absolute; top: 50%; left: 50%; width: 0; height: 0; border-radius: 50%; background: rgba(255, 255, 255, 0.3); transform: translate(-50%, -50%); transition: width 0.3s, height 0.3s; }
+        .quick-actions-toggle:active::before { width: 100%; height: 100%; }
+        .quick-actions-toggle:hover { transform: scale(1.08); box-shadow: 0 0 20px var(--accent-glow); }
+        .quick-actions-panel { position: absolute; bottom: 70px; left: 0; background: var(--bg-secondary); backdrop-filter: blur(20px); border-radius: 24px; padding: 12px; border: 1px solid var(--border); box-shadow: var(--shadow); transition: all 0.3s ease; opacity: 0; visibility: hidden; transform: translateY(20px); pointer-events: none; min-width: 320px; max-height: 70vh; overflow-y: auto; }
+        .quick-actions-panel.open { opacity: 1; visibility: visible; transform: translateY(0); pointer-events: auto; }
+
+        .quick-tabs { display: flex; gap: 4px; padding: 0 8px; margin-bottom: 16px; border-bottom: 1px solid var(--border); flex-wrap: wrap; }
+        .quick-tab { padding: 8px 16px; background: transparent; border: none; color: var(--text-secondary); cursor: pointer; font-size: 12px; font-weight: 500; transition: all 0.2s; border-radius: 20px; }
+        .quick-tab:hover { color: var(--accent); }
+        .quick-tab.active { color: var(--accent); background: rgba(0, 245, 160, 0.1); }
+        .quick-tab-content { display: none; }
+        .quick-tab-content.active { display: block; }
+
+        .quick-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-bottom: 16px; }
+        .quick-grid-2cols { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 16px; }
+        .quick-grid-4cols { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 16px; }
+        .quick-btn { background: var(--bg-tertiary); border: 1px solid var(--border); padding: 10px 8px; border-radius: 14px; color: var(--text-primary); font-size: 12px; font-weight: 500; cursor: pointer; transition: all 0.15s; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
+        .quick-btn:hover { background: var(--accent); color: #000; transform: translateY(-2px); }
+        .quick-btn-large { grid-column: span 2; padding: 12px; }
+        .section-title { font-size: 11px; color: var(--accent); margin: 12px 0 8px 4px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; }
+        .section-title:first-of-type { margin-top: 0; }
+
+        .preset-item { background: var(--bg-tertiary); border: 1px solid var(--border); padding: 8px 12px; border-radius: 12px; margin-bottom: 6px; cursor: pointer; transition: all 0.1s; display: flex; justify-content: space-between; align-items: center; }
+        .preset-item:hover { background: var(--accent); color: #000; }
+        .preset-name { font-size: 12px; }
+        .preset-shortcut { font-size: 10px; color: var(--text-secondary); font-family: monospace; }
+        .preset-item:hover .preset-shortcut { color: #000; }
+
+        .macro-builder { background: var(--bg-tertiary); border-radius: 16px; padding: 12px; margin-bottom: 12px; }
+        .macro-input { width: 100%; padding: 8px 12px; background: var(--bg-secondary); border: 1px solid var(--border); border-radius: 12px; color: var(--text-primary); font-size: 12px; margin-bottom: 8px; }
+        .macro-buttons { display: flex; gap: 8px; }
+
+        .setting-item { display: flex; justify-content: space-between; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--border); }
+        .setting-label { font-size: 12px; }
+        .toggle-switch { width: 40px; height: 20px; background: var(--bg-tertiary); border-radius: 20px; position: relative; cursor: pointer; transition: all 0.2s; }
+        .toggle-switch.active { background: var(--accent); }
+        .toggle-slider { width: 16px; height: 16px; background: white; border-radius: 50%; position: absolute; top: 2px; left: 2px; transition: transform 0.2s; }
+        .toggle-switch.active .toggle-slider { transform: translateX(20px); }
+        .color-preset { width: 30px; height: 30px; border-radius: 8px; cursor: pointer; transition: all 0.1s; }
+        .color-preset:hover { transform: scale(1.1); }
+        .recent-item { padding: 8px 12px; background: var(--bg-tertiary); border-radius: 12px; margin-bottom: 6px; cursor: pointer; display: flex; justify-content: space-between; align-items: center; font-size: 12px; }
+        .recent-item:hover { background: var(--accent); color: #000; }
+        .recent-time { font-size: 10px; color: var(--text-secondary); }
+
+        /* Virtual Keyboard */
+        .keyboard-wrapper { position: fixed; bottom: 0; left: 0; right: 0; background: var(--bg-secondary); backdrop-filter: blur(20px); border-top: 1px solid var(--border); z-index: 300; transform: translateY(100%); transition: transform 0.3s ease; padding: 16px 20px 20px; box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.3); }
+        .keyboard-wrapper.open { transform: translateY(0); }
+        .keyboard-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; padding-bottom: 12px; border-bottom: 1px solid var(--border); }
+        .keyboard-title { font-size: 14px; font-weight: 600; color: var(--accent); }
+        .keyboard-close { background: var(--bg-tertiary); border: none; padding: 6px 12px; border-radius: 20px; color: var(--text-primary); cursor: pointer; font-size: 12px; transition: all 0.1s; }
+        .keyboard-close:hover { background: var(--danger); }
+        .keyboard-row { display: flex; justify-content: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+        .key { background: var(--key-bg); border: 1px solid var(--border); border-radius: 12px; padding: 12px 16px; font-size: 14px; font-weight: 500; color: var(--text-primary); cursor: pointer; transition: all 0.1s; min-width: 50px; text-align: center; font-family: monospace; }
+        .key:hover { background: var(--key-hover); transform: translateY(-2px); }
+        .key:active { transform: translateY(0); }
+        .key.special { background: var(--accent-purple); color: white; }
+        .key.wide { min-width: 80px; }
+        .key.space { min-width: 200px; }
+        .key.ctrl-alt { font-size: 11px; }
+
+        /* Modal */
+        .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0, 0, 0, 0.8); backdrop-filter: blur(12px); display: flex; align-items: center; justify-content: center; z-index: 1000; visibility: hidden; opacity: 0; transition: all 0.2s; }
+        .modal-overlay.active { visibility: visible; opacity: 1; }
+        .modal { background: var(--bg-secondary); border-radius: 32px; width: 90%; max-width: 480px; border: 1px solid var(--border); animation: modalSlide 0.3s ease; overflow: hidden; }
+        @keyframes modalSlide { from { opacity: 0; transform: scale(0.95) translateY(-20px); } to { opacity: 1; transform: scale(1) translateY(0); } }
+        .modal-header { padding: 24px 24px 16px; border-bottom: 1px solid var(--border); display: flex; justify-content: space-between; align-items: center; }
+        .modal-header h3 { font-size: 20px; font-weight: 600; }
+        .modal-close { background: none; border: none; font-size: 28px; cursor: pointer; color: var(--text-secondary); }
+        .modal-body { padding: 24px; }
+        .input-field { margin-bottom: 20px; }
+        .input-field label { display: block; margin-bottom: 8px; font-size: 13px; color: var(--text-secondary); }
+        .input-field input, .input-field textarea { width: 100%; padding: 14px 16px; background: var(--bg-tertiary); border: 1px solid var(--border); border-radius: 16px; color: var(--text-primary); font-size: 14px; font-family: inherit; }
+        .modal-footer { padding: 16px 24px 24px; display: flex; gap: 12px; justify-content: flex-end; }
+        .btn { padding: 10px 24px; border-radius: 40px; border: none; font-weight: 600; cursor: pointer; transition: all 0.1s; }
+        .btn-primary { background: var(--accent); color: #000; }
+        .btn-danger { background: var(--danger); color: white; }
+        .btn-secondary { background: var(--bg-tertiary); color: var(--text-primary); border: 1px solid var(--border); }
+        .suggestions { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
+        .suggestion { background: var(--bg-tertiary); padding: 6px 14px; border-radius: 30px; font-size: 12px; cursor: pointer; transition: all 0.1s; }
+        .suggestion:hover { background: var(--accent); color: #000; }
+
+        .toast { position: fixed; bottom: 100px; left: 50%; transform: translateX(-50%); background: var(--bg-tertiary); backdrop-filter: blur(20px); padding: 12px 24px; border-radius: 60px; font-size: 13px; color: var(--accent); z-index: 1000; opacity: 0; transition: opacity 0.2s; pointer-events: none; white-space: nowrap; border: 1px solid var(--accent); }
+        .toast.show { opacity: 1; }
+        .status-footer { position: fixed; bottom: 12px; left: 12px; background: rgba(0, 0, 0, 0.6); backdrop-filter: blur(8px); padding: 6px 16px; border-radius: 30px; font-size: 11px; font-family: monospace; display: flex; gap: 16px; z-index: 90; }
+        .info-content { line-height: 1.6; }
+        .info-content p { margin-bottom: 8px; }
+
+        @media (max-width: 768px) {
+            :root { --sidebar-width: 280px; }
+            .sidebar { position: fixed; left: 0; top: 0; height: 100%; transform: translateX(-100%); transition: transform 0.3s ease; }
+            .sidebar.open { transform: translateX(0); }
+            .sidebar-toggle { display: none; }
+            .menu-toggle { display: flex; align-items: center; justify-content: center; }
+            .menu-dropdown { top: 60px; left: 12px; right: 12px; min-width: auto; }
+            .fab, .quick-actions-toggle { width: 44px; height: 44px; font-size: 18px; }
+            .quick-actions-panel { bottom: 60px; min-width: 280px; max-height: 60vh; }
+            .quick-grid { grid-template-columns: repeat(2, 1fr); }
+            .quick-grid-4cols { grid-template-columns: repeat(3, 1fr); }
+            .metrics { display: none; }
+            .stream-title { font-size: 14px; }
+            .stream-status { font-size: 10px; padding: 4px 10px; }
+            .key { padding: 10px 12px; font-size: 12px; min-width: 40px; }
+            .key.wide { min-width: 60px; }
+            .key.space { min-width: 150px; }
+        }
+    </style>
+</head>
+<body>
+<div class="app">
+    <div class="sidebar-toggle" id="sidebarToggle" title="Ẩn/Hiện danh sách máy">◀</div>
+    <div class="sidebar" id="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">
+                <img src="img/GD.png" alt="Logo" class="logo-icon" style="width: 44px; height: 44px; object-fit: contain;">
+                <div>
+                    <div class="logo-text">KPC Remote</div>
+                    <div class="logo-sub">Multi-Computer Control</div>
+                </div>
+            </div>
+            <div class="stats">
+                <div class="stat-item"><div class="stat-dot"></div><span id="onlineCount">0</span><span style="color: var(--text-secondary);">online</span></div>
+                <div class="stat-item"><div class="stat-dot offline"></div><span id="totalCount">0</span><span style="color: var(--text-secondary);">total</span></div>
+            </div>
+        </div>
+        <div class="search-area">
+            <div class="search-box"><span class="search-icon">🔍</span><input type="text" id="searchInput" placeholder="Tìm kiếm máy tính..."></div>
+        </div>
+        <div class="computer-list" id="computerList"><div style="text-align: center; padding: 40px; color: var(--text-secondary);"><div>⏳</div><div style="margin-top: 12px;">Đang tải danh sách...</div></div></div>
+    </div>
+
+    <div class="main">
+        <div class="top-bar">
+            <div class="stream-info">
+                <div class="menu-toggle" id="menuToggle">☰ Menu</div>
+                <div class="stream-title"><span>🖥️</span><span id="streamTitle">Chưa chọn máy</span></div>
+                <div class="stream-status" id="streamStatus"><div class="status-dot-small"></div><span>Offline</span></div>
+                <div class="metrics" id="metrics"><div class="metric">📡 <span id="fpsValue">0</span> FPS</div><div class="metric">⚡ <span id="latencyValue">0</span> ms</div><div class="metric">📦 <span id="frameValue">0</span></div></div>
+            </div>
+            <button class="admin-btn" id="adminBtn">🛡️ Admin</button>
+        </div>
+        <div class="screen-container">
+            <div class="screen-wrapper" id="screenWrapper">
+                <div id="emptyState" class="empty-state">
+                    <div class="empty-icon">💻</div>
+                    <div class="empty-title">Chọn máy tính để điều khiển</div>
+                    <div class="empty-desc">Click vào máy tính trong danh sách bên trái</div>
+                    <div class="features-grid"><span class="feature-tag">✨ Click để điều khiển</span><span class="feature-tag">⌨️ Bàn phím ảo</span><span class="feature-tag">🔍 Zoom linh hoạt</span><span class="feature-tag">💬 Gửi tin nhắn</span><span class="feature-tag">🔒 Khóa từ xa</span><span class="feature-tag">🌐 Mở web</span></div>
+                </div>
+                <img id="remote-screen" draggable="false" alt="remote" style="display: none;">
+            </div>
+        </div>
+    </div>
+
+    <!-- Menu Dropdown -->
+    <div class="menu-dropdown" id="menuDropdown">
+        <div class="menu-section"><div class="menu-section-title">📱 Điều khiển</div>
+            <div class="menu-item" id="menuKeyboard"><div class="menu-item-icon">⌨️</div><div class="menu-item-text">Bàn phím ảo</div><div class="menu-item-shortcut">Ctrl+K</div></div>
+            <div class="menu-item" id="menuWinKey"><div class="menu-item-icon">⊞</div><div class="menu-item-text">Windows Key</div><div class="menu-item-shortcut">Win</div></div>
+            <div class="menu-item" id="menuLock"><div class="menu-item-icon">🔒</div><div class="menu-item-text">Khóa máy từ xa</div><div class="menu-item-shortcut">Ctrl+L</div></div>
+            <div class="menu-item" id="menuUnlock"><div class="menu-item-icon">🔓</div><div class="menu-item-text">Mở khóa máy</div><div class="menu-item-shortcut">Ctrl+U</div></div>
+            <div class="menu-item" id="menuMessage"><div class="menu-item-icon">💬</div><div class="menu-item-text">Gửi tin nhắn</div><div class="menu-item-shortcut">Ctrl+M</div></div>
+            <div class="menu-item" id="menuWeb"><div class="menu-item-icon">🌐</div><div class="menu-item-text">Mở trang web</div><div class="menu-item-shortcut">Ctrl+W</div></div>
+        </div>
+        <div class="menu-section"><div class="menu-section-title">🎨 Hiển thị</div>
+            <div class="menu-item" id="menuFullscreen"><div class="menu-item-icon">🖥️</div><div class="menu-item-text">Toàn màn hình</div><div class="menu-item-shortcut">F11</div></div>
+            <div class="menu-item" id="menuZoomIn"><div class="menu-item-icon">➕</div><div class="menu-item-text">Phóng to</div><div class="menu-item-shortcut">Ctrl++</div></div>
+            <div class="menu-item" id="menuZoomOut"><div class="menu-item-icon">➖</div><div class="menu-item-text">Thu nhỏ</div><div class="menu-item-shortcut">Ctrl+-</div></div>
+            <div class="menu-item" id="menuResetZoom"><div class="menu-item-icon">⟳</div><div class="menu-item-text">Reset zoom</div><div class="menu-item-shortcut">Ctrl+0</div></div>
+            <div class="menu-item" id="menuFitScreen"><div class="menu-item-icon">📐</div><div class="menu-item-text">Vừa màn hình</div><div class="menu-item-shortcut">Ctrl+F</div></div>
+            <div class="menu-item" id="menuToggleSidebar"><div class="menu-item-icon">📋</div><div class="menu-item-text">Ẩn/Hiện danh sách máy</div><div class="menu-item-shortcut">Ctrl+B</div></div>
+        </div>
+        <div class="menu-section"><div class="menu-section-title">⚡ Lệnh nhanh</div>
+            <div class="menu-item" id="menuQuickCmd"><div class="menu-item-icon">⚡</div><div class="menu-item-text">Mở bảng lệnh nhanh</div><div class="menu-item-shortcut">Ctrl+Q</div></div>
+            <div class="menu-item" id="menuRefresh"><div class="menu-item-icon">🔄</div><div class="menu-item-text">Làm mới stream</div><div class="menu-item-shortcut">Ctrl+R</div></div>
+        </div>
+        <div class="menu-section"><div class="menu-section-title">ℹ️ Thông tin</div>
+            <div class="menu-item" id="menuInfo"><div class="menu-item-icon">ℹ️</div><div class="menu-item-text">Thông tin hệ thống</div><div class="menu-item-shortcut">Ctrl+I</div></div>
+            <div class="menu-item" id="menuHelp"><div class="menu-item-icon">❓</div><div class="menu-item-text">Hướng dẫn sử dụng</div><div class="menu-item-shortcut">F1</div></div>
+            <div class="menu-item" id="menuAbout"><div class="menu-item-icon">📌</div><div class="menu-item-text">Giới thiệu</div></div>
+        </div>
+    </div>
+
+    <!-- Floating Action Bar -->
+    <div class="fab-container">
+        <div class="fab" id="keyboardBtn" title="Bàn phím ảo">⌨️</div>
+        <div class="fab" id="winKeyBtn" title="Windows">⊞</div>
+        <div class="fab" id="messageBtn" title="Tin nhắn">💬</div>
+        <div class="fab" id="lockBtn" title="Khóa máy">🔒</div>
+        <div class="fab" id="unlockBtn" title="Mở khóa">🔓</div>
+        <div class="fab" id="webBtn" title="Mở web">🌐</div>
+        <div class="fab" id="zoomInBtn" title="Phóng to">➕</div>
+        <div class="fab" id="zoomOutBtn" title="Thu nhỏ">➖</div>
+        <div class="fab" id="resetZoomBtn" title="Reset">⟳</div>
+    </div>
+
+    <!-- Quick Actions Panel -->
+    <div class="quick-actions-wrapper">
+        <button class="quick-actions-toggle" id="quickToggleBtn" title="Lệnh nhanh">⚡</button>
+        <div class="quick-actions-panel" id="quickPanel">
+            <div class="quick-tabs">
+                <button class="quick-tab active" data-tab="basic">📋 Cơ bản</button>
+                <button class="quick-tab" data-tab="system">🖥️ Hệ thống</button>
+                <button class="quick-tab" data-tab="media">🎬 Đa phương tiện</button>
+                <button class="quick-tab" data-tab="preset">⭐ Macro</button>
+                <button class="quick-tab" data-tab="settings">⚙️ Cài đặt</button>
+            </div>
+
+            <div class="quick-tab-content active" data-content="basic">
+                <div class="section-title">📝 Thao tác văn bản</div>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-cmd="ctrl+c">📋 Copy</button>
+                    <button class="quick-btn" data-cmd="ctrl+v">📌 Paste</button>
+                    <button class="quick-btn" data-cmd="ctrl+x">✂️ Cut</button>
+                    <button class="quick-btn" data-cmd="ctrl+z">↩️ Undo</button>
+                    <button class="quick-btn" data-cmd="ctrl+y">↪️ Redo</button>
+                    <button class="quick-btn" data-cmd="ctrl+a">✅ Select all</button>
+                </div>
+                <div class="section-title">⌨️ Phím chức năng</div>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-cmd="enter">↵ Enter</button>
+                    <button class="quick-btn" data-cmd="esc">✕ ESC</button>
+                    <button class="quick-btn" data-cmd="tab">↹ Tab</button>
+                    <button class="quick-btn" data-cmd="space">␣ Space</button>
+                    <button class="quick-btn" data-cmd="backspace">⌫ Backspace</button>
+                    <button class="quick-btn" data-cmd="delete">⌦ Delete</button>
+                </div>
+            </div>
+
+            <div class="quick-tab-content" data-content="system">
+                <div class="section-title">🖥️ Điều khiển cửa sổ</div>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-cmd="alt+tab">🔄 Alt+Tab</button>
+                    <button class="quick-btn" data-cmd="win+d">🏠 Desktop</button>
+                    <button class="quick-btn" data-cmd="win+e">📁 Explorer</button>
+                    <button class="quick-btn" data-cmd="win+r">⚙️ Run</button>
+                    <button class="quick-btn" data-cmd="alt+f4">❌ Close</button>
+                    <button class="quick-btn" data-cmd="ctrl+w">📄 Close tab</button>
+                </div>
+                <div class="section-title">🔄 Tác vụ hệ thống</div>
+                <div class="quick-grid">
+                    <button class="quick-btn" data-cmd="f5">🔄 Refresh</button>
+                    <button class="quick-btn" id="openCmdBtn">💻 Mở CMD</button>
+                    <button class="quick-btn" data-cmd="win+l">🔒 Lock PC</button>
+                    <button class="quick-btn" data-cmd="win+p">📺 Project</button>
+                    <button class="quick-btn" data-cmd="win+x">⚡ Quick Link</button>
+                    <button class="quick-btn" data-cmd="ctrl+alt+del">⚠️ Security</button>
+                </div>
+                <div class="section-title">📋 Clipboard nâng cao</div>
+                <div class="quick-grid-2cols">
+                    <button class="quick-btn quick-btn-large" id="clipboardHistoryBtn">📋 Lịch sử Clipboard</button>
+                    <button class="quick-btn quick-btn-large" id="clearClipboardBtn">🗑️ Xóa Clipboard</button>
+                </div>
+            </div>
+
+            <div class="quick-tab-content" data-content="media">
+                <div class="section-title">🎵 Điều khiển Media</div>
+                <div class="quick-grid-4cols">
+                    <button class="quick-btn" data-media="playpause">⏯️ Play/Pause</button>
+                    <button class="quick-btn" data-media="next">⏭️ Next</button>
+                    <button class="quick-btn" data-media="prev">⏮️ Prev</button>
+                    <button class="quick-btn" data-media="stop">⏹️ Stop</button>
+                    <button class="quick-btn" data-media="volup">🔊 Volume +</button>
+                    <button class="quick-btn" data-media="voldown">🔉 Volume -</button>
+                    <button class="quick-btn" data-media="mute">🔇 Mute</button>
+                </div>
+                <div class="section-title">🎮 Phím tắt ứng dụng</div>
+                <div class="quick-grid-2cols">
+                    <button class="quick-btn" data-app="browser">🌐 Mở Browser</button>
+                    <button class="quick-btn" data-app="mail">📧 Mở Mail</button>
+                    <button class="quick-btn" data-app="calc">🧮 Mở Calculator</button>
+                    <button class="quick-btn" data-app="notepad">📝 Mở Notepad</button>
+                    <button class="quick-btn" data-app="cmd">💻 Mở CMD</button>
+                </div>
+            </div>
+
+            <div class="quick-tab-content" data-content="preset">
+                <div class="section-title">⭐ Macro có sẵn</div>
+                <div id="presetList">
+                    <div class="preset-item" data-macro="hello"><span class="preset-name">💬 Gửi: 👋 Chào hỏi</span><span class="preset-shortcut">Chào bạn!</span></div>
+                    <div class="preset-item" data-macro="thanks"><span class="preset-name">💬 Gửi: 🙏 Cảm ơn</span><span class="preset-shortcut">Cảm ơn bạn!</span></div>
+                    <div class="preset-item" data-macro="sorry"><span class="preset-name">💬 Gửi: 😔 Xin lỗi</span><span class="preset-shortcut">Xin lỗi vì sự bất tiện</span></div>
+                    <div class="preset-item" data-macro="help"><span class="preset-name">💬 Gửi: 🆘 Cần giúp đỡ</span><span class="preset-shortcut">Tôi cần trợ giúp!</span></div>
+                    <div class="preset-item" data-macro="wait"><span class="preset-name">💬 Gửi: ⏳ Chờ chút</span><span class="preset-shortcut">Vui lòng đợi trong giây lát</span></div>
+                </div>
+                <div class="section-title">⚡ Tạo Macro mới</div>
+                <div class="macro-builder">
+                    <input type="text" class="macro-input" id="macroName" placeholder="Tên macro...">
+                    <input type="text" class="macro-input" id="macroCommand" placeholder='Lệnh (message:Hello, text:Hello, ctrl+c)'>
+                    <div class="macro-buttons"><button class="quick-btn" id="saveMacroBtn" style="flex: 1;">💾 Lưu Macro</button><button class="quick-btn" id="runMacroBtn" style="flex: 1;">▶️ Chạy</button></div>
+                    <div style="font-size: 10px; color: var(--text-secondary); margin-top: 8px; text-align: center;">💡 Hướng dẫn: message:Hello → gửi tin nhắn | text:Hello → gõ chữ | ctrl+c → phím tắt</div>
+                </div>
+                <div class="section-title">📜 Macro đã lưu</div>
+                <div id="savedMacros"></div>
+            </div>
+
+            <div class="quick-tab-content" data-content="settings">
+                <div class="section-title">🎨 Giao diện</div>
+                <div class="setting-item"><span class="setting-label">Chế độ tối</span><div class="toggle-switch" id="darkModeToggle"><div class="toggle-slider"></div></div></div>
+                <div class="setting-item"><span class="setting-label">Hiệu ứng động</span><div class="toggle-switch" id="animationToggle"><div class="toggle-slider"></div></div></div>
+                <div class="section-title">🎨 Màu sắc</div>
+                <div style="display: flex; gap: 8px; margin-bottom: 16px; flex-wrap: wrap;">
+                    <div class="color-preset" style="background: #00f5a0;" data-color="#00f5a0"></div>
+                    <div class="color-preset" style="background: #2d7aff;" data-color="#2d7aff"></div>
+                    <div class="color-preset" style="background: #8b5cf6;" data-color="#8b5cf6"></div>
+                    <div class="color-preset" style="background: #ff4d4d;" data-color="#ff4d4d"></div>
+                    <div class="color-preset" style="background: #ffb347;" data-color="#ffb347"></div>
+                    <div class="color-preset" style="background: #00cccc;" data-color="#00cccc"></div>
+                </div>
+                <div class="section-title">⚡ Lệnh nhanh</div>
+                <div class="setting-item"><span class="setting-label">Hiển thị thông báo</span><div class="toggle-switch" id="notificationToggle"><div class="toggle-slider"></div></div></div>
+                <div class="setting-item"><span class="setting-label">Âm thanh khi click</span><div class="toggle-switch" id="soundToggle"><div class="toggle-slider"></div></div></div>
+                <div class="section-title">📊 Lệnh gần đây</div>
+                <div id="recentCommands"></div>
+                <button class="quick-btn" id="clearRecentBtn" style="width: 100%; margin-top: 8px;">🗑️ Xóa lịch sử</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- Virtual Keyboard -->
+    <div class="keyboard-wrapper" id="keyboardWrapper">
+        <div class="keyboard-header"><span class="keyboard-title">⌨️ Bàn phím ảo</span><button class="keyboard-close" id="closeKeyboardBtn">✕ Đóng</button></div>
+        <div class="keyboard-row"><div class="key" data-key="`">`</div><div class="key" data-key="1">1</div><div class="key" data-key="2">2</div><div class="key" data-key="3">3</div><div class="key" data-key="4">4</div><div class="key" data-key="5">5</div><div class="key" data-key="6">6</div><div class="key" data-key="7">7</div><div class="key" data-key="8">8</div><div class="key" data-key="9">9</div><div class="key" data-key="0">0</div><div class="key" data-key="-">-</div><div class="key" data-key="=">=</div><div class="key special wide" data-key="backspace">⌫ Backspace</div></div>
+        <div class="keyboard-row"><div class="key special wide" data-key="tab">↹ Tab</div><div class="key" data-key="q">q</div><div class="key" data-key="w">w</div><div class="key" data-key="e">e</div><div class="key" data-key="r">r</div><div class="key" data-key="t">t</div><div class="key" data-key="y">y</div><div class="key" data-key="u">u</div><div class="key" data-key="i">i</div><div class="key" data-key="o">o</div><div class="key" data-key="p">p</div><div class="key" data-key="[">[</div><div class="key" data-key="]">]</div><div class="key" data-key="\">\</div></div>
+        <div class="keyboard-row"><div class="key special" data-key="caps">⇪ Caps</div><div class="key" data-key="a">a</div><div class="key" data-key="s">s</div><div class="key" data-key="d">d</div><div class="key" data-key="f">f</div><div class="key" data-key="g">g</div><div class="key" data-key="h">h</div><div class="key" data-key="j">j</div><div class="key" data-key="k">k</div><div class="key" data-key="l">l</div><div class="key" data-key=";">;</div><div class="key" data-key="'">'</div><div class="key special wide" data-key="enter">↵ Enter</div></div>
+        <div class="keyboard-row"><div class="key special wide" data-key="shift">⇧ Shift</div><div class="key" data-key="z">z</div><div class="key" data-key="x">x</div><div class="key" data-key="c">c</div><div class="key" data-key="v">v</div><div class="key" data-key="b">b</div><div class="key" data-key="n">n</div><div class="key" data-key="m">m</div><div class="key" data-key=",">,</div><div class="key" data-key=".">.</div><div class="key" data-key="/">/</div><div class="key special wide" data-key="shift">⇧ Shift</div></div>
+        <div class="keyboard-row"><div class="key special ctrl-alt" data-key="ctrl">Ctrl</div><div class="key special ctrl-alt" data-key="win">⊞ Win</div><div class="key special ctrl-alt" data-key="alt">Alt</div><div class="key space" data-key="space">␣ Space</div><div class="key special ctrl-alt" data-key="alt">Alt</div><div class="key special ctrl-alt" data-key="win">⊞ Win</div><div class="key special ctrl-alt" data-key="ctrl">Ctrl</div><div class="key special" data-key="menu">☰ Menu</div></div>
+        <div class="keyboard-row"><div class="key" data-key="home">Home</div><div class="key" data-key="end">End</div><div class="key" data-key="pageup">PgUp</div><div class="key" data-key="pagedown">PgDn</div><div class="key" data-key="insert">Ins</div><div class="key" data-key="delete">Del</div><div class="key" data-key="up">↑</div><div class="key" data-key="down">↓</div><div class="key" data-key="left">←</div><div class="key" data-key="right">→</div></div>
+    </div>
+
+    <div class="status-footer"><span>🔌 <span id="connStatus">Đang kết nối...</span></span><span>🖥️ <span id="activeComputer">Chưa chọn</span></span></div>
+    <div class="toast" id="toast"></div>
+</div>
+
+<!-- Modals -->
+<div class="modal-overlay" id="messageModal"><div class="modal"><div class="modal-header"><h3>💬 Gửi tin nhắn</h3><button class="modal-close" onclick="closeModal('messageModal')">✕</button></div><div class="modal-body"><div class="input-field"><label>Nội dung tin nhắn</label><textarea id="messageText" rows="4" placeholder="Nhập tin nhắn của bạn..."></textarea></div></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('messageModal')">Hủy</button><button class="btn btn-primary" onclick="sendMessage()">Gửi tin nhắn</button></div></div></div>
+<div class="modal-overlay" id="lockModal"><div class="modal"><div class="modal-header"><h3>🔒 Khóa máy từ xa</h3><button class="modal-close" onclick="closeModal('lockModal')">✕</button></div><div class="modal-body"><div class="input-field"><label>Lý do khóa</label><textarea id="lockReason" rows="3" placeholder="Nhập lý do khóa máy..."></textarea></div><div class="input-field"><label>Thời gian khóa (phút)</label><input type="number" id="lockDuration" value="5" min="1" max="60"></div></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('lockModal')">Hủy</button><button class="btn btn-danger" onclick="sendLock()">🔒 Khóa máy</button></div></div></div>
+<div class="modal-overlay" id="unlockModal"><div class="modal"><div class="modal-header"><h3>🔓 Mở khóa máy</h3><button class="modal-close" onclick="closeModal('unlockModal')">✕</button></div><div class="modal-body"><div class="input-field"><label>Ghi chú (tùy chọn)</label><textarea id="unlockNote" rows="3" placeholder="Nhập ghi chú..."></textarea></div></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('unlockModal')">Hủy</button><button class="btn btn-primary" onclick="sendUnlock()">🔓 Mở khóa</button></div></div></div>
+<div class="modal-overlay" id="webModal"><div class="modal"><div class="modal-header"><h3>🌐 Mở trang web</h3><button class="modal-close" onclick="closeModal('webModal')">✕</button></div><div class="modal-body"><div class="input-field"><label>URL</label><input type="text" id="webUrl" placeholder="https://" value="https://"></div><div class="suggestions"><span class="suggestion" onclick="setUrl('https://www.google.com')">Google</span><span class="suggestion" onclick="setUrl('https://www.youtube.com')">YouTube</span><span class="suggestion" onclick="setUrl('https://www.facebook.com')">Facebook</span><span class="suggestion" onclick="setUrl('https://github.com')">GitHub</span><span class="suggestion" onclick="setUrl('https://chat.openai.com')">ChatGPT</span></div></div><div class="modal-footer"><button class="btn btn-secondary" onclick="closeModal('webModal')">Hủy</button><button class="btn btn-primary" onclick="sendWeb()">🌐 Mở</button></div></div></div>
+<div class="modal-overlay" id="infoModal"><div class="modal"><div class="modal-header"><h3>ℹ️ Thông tin hệ thống</h3><button class="modal-close" onclick="closeModal('infoModal')">✕</button></div><div class="modal-body"><div class="info-content"><p><strong>🖥️ KPC Remote Desktop Pro</strong></p><p>Phiên bản: 2.0.0</p><p>Trạng thái: <span id="infoConnStatus">Đang kết nối...</span></p><p>Máy tính đang điều khiển: <span id="infoCurrentComputer">Chưa chọn</span></p><p>FPS: <span id="infoFps">0</span></p><p>Latency: <span id="infoLatency">0</span> ms</p><p>Số frame nhận: <span id="infoFrames">0</span></p><hr style="margin: 16px 0; border-color: var(--border);"><p><strong>📌 Hướng dẫn nhanh:</strong></p><p>• Click chuột trực tiếp lên màn hình để điều khiển</p><p>• Nhấn nút ⌨️ để mở bàn phím ảo</p><p>• Nhấn nút ⚡ để mở bảng lệnh nhanh</p><p>• Nhấn nút ☰ Menu để mở menu chính</p><p>• Nhấn nút ◀ bên trái để ẩn/hiện danh sách máy</p><p>• Dùng phím tắt Ctrl+K, Ctrl+L, Ctrl+M,...</p></div></div><div class="modal-footer"><button class="btn btn-primary" onclick="closeModal('infoModal')">Đóng</button></div></div></div>
+
+<script>
+    // ========== Global Variables ==========
+    let ws = null;
+    let computers = new Map();
+    let currentMachineId = null;
+    let currentMachineName = null;
+    let screenImg = document.getElementById('remote-screen');
+    let emptyState = document.getElementById('emptyState');
+    
+    let screenW = 1920, screenH = 1080;
+    let zoom = 1;
+    let fps = 0, frameCount = 0, lastFpsTime = performance.now();
+    let latency = 0;
+    let frameReceived = 0;
+    
+    let recentCommands = JSON.parse(localStorage.getItem('recentCommands') || '[]');
+    let savedMacros = JSON.parse(localStorage.getItem('savedMacros') || '[]');
+    let settings = JSON.parse(localStorage.getItem('quickSettings') || '{"darkMode":true,"animation":true,"notifications":true,"sound":false}');
+    let sidebarCollapsed = localStorage.getItem('sidebarCollapsed') === 'true';
+    
+    const computerListDiv = document.getElementById('computerList');
+    const searchInput = document.getElementById('searchInput');
+    const streamTitle = document.getElementById('streamTitle');
+    const streamStatus = document.getElementById('streamStatus');
+    const fpsValue = document.getElementById('fpsValue');
+    const latencyValue = document.getElementById('latencyValue');
+    const frameValue = document.getElementById('frameValue');
+    const onlineCountSpan = document.getElementById('onlineCount');
+    const totalCountSpan = document.getElementById('totalCount');
+    const connStatus = document.getElementById('connStatus');
+    const activeComputer = document.getElementById('activeComputer');
+    const toast = document.getElementById('toast');
+    const sidebar = document.getElementById('sidebar');
+    const sidebarToggle = document.getElementById('sidebarToggle');
+    const menuToggle = document.getElementById('menuToggle');
+    const menuDropdown = document.getElementById('menuDropdown');
+    const quickToggleBtn = document.getElementById('quickToggleBtn');
+    const quickPanel = document.getElementById('quickPanel');
+    const keyboardWrapper = document.getElementById('keyboardWrapper');
+    const keyboardBtn = document.getElementById('keyboardBtn');
+    const closeKeyboardBtn = document.getElementById('closeKeyboardBtn');
+    
+    // ========== Sidebar Toggle ==========
+    function toggleSidebar() {
+        if (window.innerWidth <= 768) {
+            sidebar.classList.toggle('open');
+        } else {
+            sidebarCollapsed = !sidebarCollapsed;
+            if (sidebarCollapsed) { sidebar.classList.add('collapsed'); if (sidebarToggle) sidebarToggle.innerHTML = '▶'; }
+            else { sidebar.classList.remove('collapsed'); if (sidebarToggle) sidebarToggle.innerHTML = '◀'; }
+            localStorage.setItem('sidebarCollapsed', sidebarCollapsed);
+        }
+    }
+    function closeSidebar() { if (window.innerWidth <= 768) sidebar.classList.remove('open'); }
+    if (window.innerWidth > 768 && sidebarCollapsed) { sidebar.classList.add('collapsed'); if (sidebarToggle) sidebarToggle.innerHTML = '▶'; }
+    
+    // ========== Apply Settings ==========
+    function applySettings() {
+        if (!settings.darkMode) {
+            document.documentElement.style.setProperty('--bg-primary', '#f5f5f5');
+            document.documentElement.style.setProperty('--bg-secondary', '#ffffff');
+            document.documentElement.style.setProperty('--bg-tertiary', '#e8e8e8');
+            document.documentElement.style.setProperty('--text-primary', '#1a1a1a');
+            document.documentElement.style.setProperty('--text-secondary', '#666666');
+        } else {
+            document.documentElement.style.setProperty('--bg-primary', '#0a0c10');
+            document.documentElement.style.setProperty('--bg-secondary', '#111316');
+            document.documentElement.style.setProperty('--bg-tertiary', '#1a1d24');
+            document.documentElement.style.setProperty('--text-primary', '#ffffff');
+            document.documentElement.style.setProperty('--text-secondary', '#a0a0a0');
+        }
+        const darkModeToggle = document.getElementById('darkModeToggle');
+        const animationToggle = document.getElementById('animationToggle');
+        const notificationToggle = document.getElementById('notificationToggle');
+        const soundToggle = document.getElementById('soundToggle');
+        if (darkModeToggle) darkModeToggle.classList.toggle('active', settings.darkMode);
+        if (animationToggle) animationToggle.classList.toggle('active', settings.animation);
+        if (notificationToggle) notificationToggle.classList.toggle('active', settings.notifications);
+        if (soundToggle) soundToggle.classList.toggle('active', settings.sound);
+    }
+    function saveSettings() { localStorage.setItem('quickSettings', JSON.stringify(settings)); }
+    
+    // ========== Recent Commands ==========
+    function addRecentCommand(cmd, params) {
+        recentCommands.unshift({ cmd: cmd, params: params, time: new Date().toLocaleTimeString() });
+        recentCommands = recentCommands.slice(0, 20);
+        localStorage.setItem('recentCommands', JSON.stringify(recentCommands));
+        updateRecentCommandsUI();
+    }
+    function updateRecentCommandsUI() {
+        const container = document.getElementById('recentCommands');
+        if (!container) return;
+        if (recentCommands.length === 0) { container.innerHTML = '<div style="text-align: center; padding: 16px; color: var(--text-secondary);">Chưa có lệnh nào</div>'; return; }
+        container.innerHTML = recentCommands.map(cmd => `<div class="recent-item" onclick="reRunCommand('${cmd.cmd}', ${JSON.stringify(cmd.params).replace(/'/g, "\\'")})"><span>⚡ ${cmd.cmd}</span><span class="recent-time">${cmd.time}</span></div>`).join('');
+    }
+    function reRunCommand(cmd, params) {
+        if (cmd.includes('+')) sendCommand('hotkey', { keys: cmd.split('+') });
+        else if (cmd === 'send_message') sendCommand('send_message', params);
+        else sendCommand('key_press', { key: cmd });
+        showToast(`🔄 Đã chạy lại: ${cmd}`);
+    }
+    
+    // ========== Saved Macros ==========
+    function updateSavedMacrosUI() {
+        const container = document.getElementById('savedMacros');
+        if (!container) return;
+        if (savedMacros.length === 0) { container.innerHTML = '<div style="text-align: center; padding: 16px; color: var(--text-secondary);">Chưa có macro nào</div>'; return; }
+        container.innerHTML = savedMacros.map((macro, index) => `<div class="preset-item" onclick="runMacro(${index})"><span class="preset-name">⭐ ${macro.name}</span><span class="preset-shortcut">${macro.command.substring(0, 20)}</span></div>`).join('');
+    }
+    function saveMacro() {
+        const name = document.getElementById('macroName').value.trim();
+        const command = document.getElementById('macroCommand').value.trim();
+        if (!name || !command) { showToast('⚠️ Vui lòng nhập tên và lệnh macro', true); return; }
+        savedMacros.push({ name: name, command: command });
+        localStorage.setItem('savedMacros', JSON.stringify(savedMacros));
+        updateSavedMacrosUI();
+        document.getElementById('macroName').value = '';
+        document.getElementById('macroCommand').value = '';
+        showToast(`✅ Đã lưu macro: ${name}`);
+    }
+    function runMacro(index) {
+        const macro = savedMacros[index];
+        if (!macro) return;
+        const command = macro.command;
+        if (command.startsWith('message:')) {
+            const messageText = command.substring(8);
+            sendCommand('send_message', { message: messageText, sender: 'Admin' });
+            showToast(`💬 Đã gửi tin nhắn: ${messageText}`);
+            addRecentCommand('send_message', { message: messageText });
+        } else if (command.startsWith('text:')) {
+            const text = command.substring(5);
+            sendCommand('key_type', { text: text });
+            showToast(`📝 Đã gõ: ${text}`);
+            addRecentCommand('key_type', { text: text });
+        } else if (command.includes('+')) {
+            sendCommand('hotkey', { keys: command.split('+') });
+            showToast(`⌨️ Hotkey: ${command}`);
+            addRecentCommand('hotkey', { keys: command.split('+') });
+        } else {
+            sendCommand('key_press', { key: command });
+            showToast(`⌨️ Phím: ${command}`);
+            addRecentCommand('key_press', { key: command });
+        }
+    }
+    function runPresetMacro(macroType) {
+        const presets = { hello: 'Chào bạn!', thanks: 'Cảm ơn bạn!', sorry: 'Xin lỗi vì sự bất tiện', help: 'Tôi cần trợ giúp!', wait: 'Vui lòng đợi trong giây lát' };
+        const text = presets[macroType];
+        if (text) {
+            sendCommand('send_message', { message: text, sender: 'Admin' });
+            showToast(`💬 Đã gửi: ${text}`);
+            addRecentCommand('send_message', { message: text });
+        }
+    }
+    
+    // ========== Media Controls ==========
+    function sendMediaCommand(cmd) {
+        const mediaKeys = { playpause: 'playpause', next: 'nexttrack', prev: 'prevtrack', stop: 'stop', volup: 'volumeup', voldown: 'volumedown', mute: 'volumemute' };
+        if (mediaKeys[cmd]) { sendCommand('key_press', { key: mediaKeys[cmd] }); showToast(`🎵 ${cmd}`); }
+    }
+    function openApp(app) {
+        const apps = { browser: 'https://www.google.com', mail: 'mailto:', calc: 'calc', notepad: 'notepad', cmd: 'cmd' };
+        if (apps[app]) {
+            if (app === 'browser' || app === 'mail') sendCommand('open_url', { url: apps[app] });
+            else { sendCommand('hotkey', { keys: ['win', 'r'] }); setTimeout(() => sendCommand('key_type', { text: apps[app] }), 100); setTimeout(() => sendCommand('key_press', { key: 'enter' }), 200); }
+            showToast(`🚀 Mở: ${app}`);
+        }
+    }
+    function openCMD() { sendCommand('hotkey', { keys: ['win', 'r'] }); setTimeout(() => sendCommand('key_type', { text: 'cmd' }), 100); setTimeout(() => sendCommand('key_press', { key: 'enter' }), 200); showToast('💻 Đang mở CMD...'); }
+    
+    // ========== Menu Functions ==========
+    function toggleMenuDropdown() { menuDropdown.classList.toggle('open'); }
+    function closeMenuDropdown() { menuDropdown.classList.remove('open'); }
+    function toggleKeyboard() { if (!currentMachineId) { showToast('⚠️ Vui lòng chọn máy tính trước', true); return; } keyboardWrapper.classList.toggle('open'); closeMenuDropdown(); }
+    function closeKeyboard() { keyboardWrapper.classList.remove('open'); }
+    function sendKey(key) {
+        if (!currentMachineId) { showToast('⚠️ Vui lòng chọn máy tính trước', true); return; }
+        const specialKeys = { 'caps': 'capslock', 'shift': 'shift', 'ctrl': 'ctrl', 'alt': 'alt', 'win': 'win', 'menu': 'menu', 'space': 'space', 'enter': 'enter', 'tab': 'tab', 'backspace': 'backspace', 'delete': 'delete', 'home': 'home', 'end': 'end', 'pageup': 'pageup', 'pagedown': 'pagedown', 'insert': 'insert', 'up': 'up', 'down': 'down', 'left': 'left', 'right': 'right', 'esc': 'esc' };
+        if (specialKeys[key]) sendCommand('key_press', { key: specialKeys[key] });
+        else sendCommand('key_type', { text: key });
+        if (settings.sound) playClickSound();
+        showToast(`⌨️ ${key}`);
+        addRecentCommand(key, {});
+    }
+    function playClickSound() { try { const audio = new Audio('data:audio/wav;base64,U3RlYWx0aCBpcyBhIGJhc2U2NCBlbmNvZGVkIHNvdW5k'); audio.volume = 0.2; audio.play().catch(() => {}); } catch(e) {} }
+    
+    // ========== Utility ==========
+    function showToast(msg, isError = false) { if (!settings.notifications && !isError) return; toast.textContent = msg; toast.style.color = isError ? '#ff4d4d' : '#00f5a0'; toast.classList.add('show'); setTimeout(() => toast.classList.remove('show'), 2500); }
+    function openModal(modalId) { document.getElementById(modalId).classList.add('active'); closeMenuDropdown(); }
+    function closeModal(modalId) { document.getElementById(modalId).classList.remove('active'); }
+    function setUrl(url) { document.getElementById('webUrl').value = url; }
+    
+    // ========== Computer List ==========
+    function updateStats() { let online = 0; computers.forEach(comp => { if (comp.status === 'online') online++; }); onlineCountSpan.textContent = online; totalCountSpan.textContent = computers.size; }
+    function formatTime(isoString) { if (!isoString) return 'N/A'; const date = new Date(isoString); return date.toLocaleTimeString('vi-VN'); }
+    function renderComputerList() {
+        const searchTerm = searchInput.value.toLowerCase();
+        let filtered = Array.from(computers.values());
+        if (searchTerm) filtered = filtered.filter(comp => comp.machine_name.toLowerCase().includes(searchTerm) || comp.machine_id.toLowerCase().includes(searchTerm));
+        if (filtered.length === 0) { computerListDiv.innerHTML = '<div style="text-align: center; padding: 40px; color: var(--text-secondary);">📭 Không tìm thấy máy tính</div>'; return; }
+        computerListDiv.innerHTML = filtered.map(comp => `<div class="computer-card ${currentMachineId === comp.machine_id ? 'active' : ''} ${comp.status !== 'online' ? 'offline' : ''}" onclick="selectComputer('${comp.machine_id}', '${comp.machine_name.replace(/'/g, "\\'")}')"><div class="card-header"><div class="computer-name"><span>💻</span><span>${escapeHtml(comp.machine_name)}</span></div><div class="status-badge ${comp.status === 'online' ? 'online' : 'offline'}"><div class="status-dot-small"></div><span>${comp.status === 'online' ? 'Online' : 'Offline'}</span></div></div><div class="card-details"><span>🆔 ${comp.machine_id.substring(0, 8)}...</span><span>🌐 ${comp.ip || 'N/A'}</span><span>⏰ ${formatTime(comp.last_heartbeat)}</span></div></div>`).join('');
+        updateStats();
+    }
+    function escapeHtml(text) { if (!text) return ''; const div = document.createElement('div'); div.textContent = text; return div.innerHTML; }
+    
+    // ========== Select Computer ==========
+    window.selectComputer = function(machineId, machineName) {
+        const computer = computers.get(machineId);
+        if (!computer || computer.status !== 'online') { showToast(`❌ Máy tính ${machineName} không online`, true); return; }
+        currentMachineId = machineId; currentMachineName = machineName;
+        streamTitle.innerHTML = machineName; streamStatus.innerHTML = '<div class="status-dot-small"></div><span>Online</span>'; streamStatus.style.color = 'var(--accent)'; activeComputer.textContent = machineName;
+        emptyState.style.display = 'none'; screenImg.style.display = 'block'; screenImg.src = '';
+        zoom = 1; screenImg.style.transform = 'scale(1)';
+        renderComputerList(); showToast(`✅ Đã kết nối đến ${machineName}`);
+        frameReceived = 0; sendCommand('ping', {});
+        if (window.innerWidth <= 768) closeSidebar(); closeMenuDropdown();
+    };
+    
+    // ========== Send Command ==========
+    function sendCommand(command, params = {}) {
+        if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('⚠️ Mất kết nối server', true); return false; }
+        if (!currentMachineId) { showToast('⚠️ Vui lòng chọn máy tính trước', true); return false; }
+        const msg = JSON.stringify({ type: 'command', command: command, machine_id: currentMachineId, ...params, timestamp: Date.now() });
+        try { ws.send(msg); addRecentCommand(command, params); return true; } catch(e) { return false; }
+    }
+    
+    // ========== Modal Actions ==========
+    function sendMessage() { const message = document.getElementById('messageText').value; if (!message.trim()) { showToast('⚠️ Vui lòng nhập tin nhắn', true); return; } sendCommand('send_message', { message: message, sender: 'Admin' }); closeModal('messageModal'); document.getElementById('messageText').value = ''; showToast('✅ Đã gửi tin nhắn'); }
+    function sendLock() { const reason = document.getElementById('lockReason').value; const duration = parseInt(document.getElementById('lockDuration').value); sendCommand('lock_screen', { message: reason || 'Không có lý do', duration: duration, sender: 'Admin' }); closeModal('lockModal'); document.getElementById('lockReason').value = ''; showToast(`🔒 Đã gửi lệnh khóa ${duration} phút`); }
+    function sendUnlock() { const note = document.getElementById('unlockNote').value; sendCommand('unlock_screen', { note: note, sender: 'Admin' }); closeModal('unlockModal'); document.getElementById('unlockNote').value = ''; showToast('🔓 Đã gửi lệnh mở khóa'); }
+    function sendWeb() { let url = document.getElementById('webUrl').value; if (!url) { showToast('⚠️ Vui lòng nhập URL', true); return; } if (!url.startsWith('http://') && !url.startsWith('https://')) url = 'https://' + url; sendCommand('open_url', { url: url }); closeModal('webModal'); showToast(`🌐 Đã gửi lệnh mở: ${url}`); }
+    
+    // ========== Mouse Events ==========
+    function getRemoteCoordinates(clientX, clientY) {
+        if (!screenImg) return null; const rect = screenImg.getBoundingClientRect(); if (!rect.width || !rect.height) return null;
+        let x = (clientX - rect.left) / rect.width; let y = (clientY - rect.top) / rect.height;
+        x = Math.min(1, Math.max(0, x)); y = Math.min(1, Math.max(0, y));
+        return { x: Math.round(x * screenW), y: Math.round(y * screenH) };
+    }
+    function handleMouseDown(e) { if (!currentMachineId) return; e.preventDefault(); const coords = getRemoteCoordinates(e.clientX, e.clientY); if (!coords) return; sendCommand('mouse_click', { x: coords.x, y: coords.y, button: 'left' }); if (settings.sound) playClickSound(); }
+    
+    // ========== WebSocket ==========
+    function connectWebSocket() {
+        const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'; const wsUrl = `${protocol}//${location.host}`;
+        ws = new WebSocket(wsUrl);
+        ws.onopen = () => { connStatus.textContent = 'Đã kết nối'; connStatus.style.color = 'var(--accent)'; showToast('✅ Đã kết nối đến server'); };
+        ws.onmessage = (event) => {
+            try { const data = JSON.parse(event.data);
+                if (data.type === 'computer_list') { computers.clear(); data.computers.forEach(comp => computers.set(comp.machine_id, comp)); renderComputerList(); }
+                else if (data.type === 'computer_connected') { computers.set(data.computer.machine_id, data.computer); renderComputerList(); showToast(`🖥️ Máy mới: ${data.computer.machine_name}`); }
+                else if (data.type === 'computer_disconnected') { computers.delete(data.machine_id); renderComputerList(); if (currentMachineId === data.machine_id) { currentMachineId = null; emptyState.style.display = 'flex'; screenImg.style.display = 'none'; streamTitle.innerHTML = 'Chưa chọn máy'; streamStatus.innerHTML = '<div class="status-dot-small"></div><span>Offline</span>'; activeComputer.textContent = 'Chưa chọn'; showToast(`❌ ${data.machine_name || 'Máy tính'} đã ngắt kết nối`, true); } }
+                else if (data.type === 'screen' && data.machine_id === currentMachineId && data.data) { screenImg.src = 'data:image/jpeg;base64,' + data.data; frameReceived++; if (data.original_width) screenW = data.original_width; if (data.original_height) screenH = data.original_height; frameCount++; const now = performance.now(); if (now - lastFpsTime >= 1000) { fps = frameCount; frameCount = 0; lastFpsTime = now; fpsValue.textContent = fps; frameValue.textContent = frameReceived; const infoFps = document.getElementById('infoFps'); const infoFrames = document.getElementById('infoFrames'); if (infoFps) infoFps.textContent = fps; if (infoFrames) infoFrames.textContent = frameReceived; } }
+                else if (data.type === 'pong') { const now = Date.now(); if (data.timestamp) { latency = now - data.timestamp; latencyValue.textContent = latency; const infoLatency = document.getElementById('infoLatency'); if (infoLatency) infoLatency.textContent = latency; } }
+            } catch(e) {}
+        };
+        ws.onclose = () => { connStatus.textContent = 'Mất kết nối'; connStatus.style.color = 'var(--danger)'; showToast('⚠️ Mất kết nối, đang thử lại...', true); setTimeout(connectWebSocket, 3000); };
+    }
+    
+    // ========== UI Controls ==========
+    function initControls() {
+        if (sidebarToggle) sidebarToggle.onclick = toggleSidebar;
+        if (menuToggle) menuToggle.onclick = (e) => { e.stopPropagation(); toggleMenuDropdown(); };
+        
+        document.getElementById('menuKeyboard').onclick = toggleKeyboard;
+        document.getElementById('menuWinKey').onclick = () => { sendCommand('hotkey', { keys: ['win'] }); closeMenuDropdown(); };
+        document.getElementById('menuLock').onclick = () => openModal('lockModal');
+        document.getElementById('menuUnlock').onclick = () => openModal('unlockModal');
+        document.getElementById('menuMessage').onclick = () => openModal('messageModal');
+        document.getElementById('menuWeb').onclick = () => openModal('webModal');
+        document.getElementById('menuFullscreen').onclick = () => { document.documentElement.requestFullscreen(); closeMenuDropdown(); };
+        document.getElementById('menuZoomIn').onclick = () => { zoom = Math.min(3, zoom + 0.2); screenImg.style.transform = `scale(${zoom})`; showToast(`🔍 ${Math.round(zoom * 100)}%`); closeMenuDropdown(); };
+        document.getElementById('menuZoomOut').onclick = () => { zoom = Math.max(0.5, zoom - 0.2); screenImg.style.transform = `scale(${zoom})`; showToast(`🔍 ${Math.round(zoom * 100)}%`); closeMenuDropdown(); };
+        document.getElementById('menuResetZoom').onclick = () => { zoom = 1; screenImg.style.transform = 'scale(1)'; showToast('🔍 100%'); closeMenuDropdown(); };
+        document.getElementById('menuFitScreen').onclick = () => { zoom = 1; screenImg.style.transform = 'scale(1)'; showToast('📐 Vừa màn hình'); closeMenuDropdown(); };
+        document.getElementById('menuToggleSidebar').onclick = () => { toggleSidebar(); closeMenuDropdown(); };
+        document.getElementById('menuQuickCmd').onclick = toggleQuickPanel;
+        document.getElementById('menuRefresh').onclick = () => { if (currentMachineId) { screenImg.src = ''; frameReceived = 0; sendCommand('ping', {}); showToast('🔄 Đang làm mới...'); } closeMenuDropdown(); };
+        document.getElementById('menuInfo').onclick = () => { const infoConn = document.getElementById('infoConnStatus'); const infoComputer = document.getElementById('infoCurrentComputer'); if (infoConn) infoConn.textContent = connStatus.textContent; if (infoComputer) infoComputer.textContent = currentMachineName || 'Chưa chọn'; openModal('infoModal'); };
+        document.getElementById('menuHelp').onclick = () => { showToast('📖 Hướng dẫn: Click chuột để điều khiển, dùng bàn phím ảo để gõ'); closeMenuDropdown(); };
+        document.getElementById('menuAbout').onclick = () => { showToast('KPC Remote Desktop Pro v2.0 - Multi-Computer Control'); closeMenuDropdown(); };
+        
+        document.addEventListener('click', (e) => {
+            if (menuDropdown.classList.contains('open') && !menuDropdown.contains(e.target) && e.target !== menuToggle) closeMenuDropdown();
+            if (window.innerWidth <= 768 && sidebar.classList.contains('open') && !sidebar.contains(e.target) && e.target !== menuToggle) closeSidebar();
+            if (quickPanel.classList.contains('open') && !quickPanel.contains(e.target) && e.target !== quickToggleBtn) closeQuickPanel();
+        });
+        
+        if (quickToggleBtn) quickToggleBtn.onclick = (e) => { e.stopPropagation(); toggleQuickPanel(); };
+        
+        document.querySelectorAll('.quick-tab').forEach(tab => { tab.onclick = () => { const tabId = tab.getAttribute('data-tab'); document.querySelectorAll('.quick-tab').forEach(t => t.classList.remove('active')); document.querySelectorAll('.quick-tab-content').forEach(c => c.classList.remove('active')); tab.classList.add('active'); document.querySelector(`.quick-tab-content[data-content="${tabId}"]`).classList.add('active'); }; });
+        
+        document.querySelectorAll('.quick-btn[data-cmd]').forEach(btn => { btn.onclick = () => { const cmd = btn.getAttribute('data-cmd'); if (cmd.includes('+')) sendCommand('hotkey', { keys: cmd.split('+') }); else sendCommand('key_press', { key: cmd }); closeQuickPanel(); }; });
+        
+        const openCmdBtn = document.getElementById('openCmdBtn'); if (openCmdBtn) openCmdBtn.onclick = () => { openCMD(); closeQuickPanel(); };
+        document.querySelectorAll('.quick-btn[data-media]').forEach(btn => { btn.onclick = () => { sendMediaCommand(btn.getAttribute('data-media')); closeQuickPanel(); }; });
+        document.querySelectorAll('.quick-btn[data-app]').forEach(btn => { btn.onclick = () => { openApp(btn.getAttribute('data-app')); closeQuickPanel(); }; });
+        document.querySelectorAll('.preset-item[data-macro]').forEach(item => { item.onclick = () => { runPresetMacro(item.getAttribute('data-macro')); closeQuickPanel(); }; });
+        
+        const saveMacroBtn = document.getElementById('saveMacroBtn'); if (saveMacroBtn) saveMacroBtn.onclick = saveMacro;
+        const runMacroBtn = document.getElementById('runMacroBtn'); if (runMacroBtn) runMacroBtn.onclick = () => { const command = document.getElementById('macroCommand').value; if (command) { if (command.includes('+')) sendCommand('hotkey', { keys: command.split('+') }); else if (command.startsWith('text:')) sendCommand('key_type', { text: command.substring(5) }); else sendCommand('key_press', { key: command }); showToast(`▶️ Đang chạy: ${command}`); } };
+        
+        const darkModeToggle = document.getElementById('darkModeToggle'); if (darkModeToggle) darkModeToggle.onclick = () => { settings.darkMode = !settings.darkMode; applySettings(); saveSettings(); };
+        const animationToggle = document.getElementById('animationToggle'); if (animationToggle) animationToggle.onclick = () => { settings.animation = !settings.animation; saveSettings(); };
+        const notificationToggle = document.getElementById('notificationToggle'); if (notificationToggle) notificationToggle.onclick = () => { settings.notifications = !settings.notifications; saveSettings(); };
+        const soundToggle = document.getElementById('soundToggle'); if (soundToggle) soundToggle.onclick = () => { settings.sound = !settings.sound; saveSettings(); };
+        
+        document.querySelectorAll('.color-preset').forEach(color => { color.onclick = () => { const newColor = color.getAttribute('data-color'); document.documentElement.style.setProperty('--accent', newColor); localStorage.setItem('accentColor', newColor); showToast(`🎨 Đã đổi màu chủ đạo`); }; });
+        
+        const clearRecentBtn = document.getElementById('clearRecentBtn'); if (clearRecentBtn) clearRecentBtn.onclick = () => { recentCommands = []; localStorage.setItem('recentCommands', JSON.stringify(recentCommands)); updateRecentCommandsUI(); showToast('✅ Đã xóa lịch sử lệnh'); };
+        const clipboardHistoryBtn = document.getElementById('clipboardHistoryBtn'); if (clipboardHistoryBtn) clipboardHistoryBtn.onclick = () => { showToast('📋 Clipboard history (Ctrl+Shift+V để xem)'); };
+        const clearClipboardBtn = document.getElementById('clearClipboardBtn'); if (clearClipboardBtn) clearClipboardBtn.onclick = () => { sendCommand('key_press', { key: 'delete' }); showToast('🗑️ Đã xóa clipboard'); };
+        
+        if (keyboardBtn) keyboardBtn.onclick = toggleKeyboard;
+        if (closeKeyboardBtn) closeKeyboardBtn.onclick = closeKeyboard;
+        document.querySelectorAll('.key[data-key]').forEach(key => { key.onclick = () => { const keyValue = key.getAttribute('data-key'); sendKey(keyValue); }; });
+        
+        document.getElementById('winKeyBtn').onclick = () => { sendCommand('hotkey', { keys: ['win'] }); closeQuickPanel(); };
+        document.getElementById('messageBtn').onclick = () => { openModal('messageModal'); closeQuickPanel(); };
+        document.getElementById('lockBtn').onclick = () => { openModal('lockModal'); closeQuickPanel(); };
+        document.getElementById('unlockBtn').onclick = () => { openModal('unlockModal'); closeQuickPanel(); };
+        document.getElementById('webBtn').onclick = () => { openModal('webModal'); closeQuickPanel(); };
+        document.getElementById('zoomInBtn').onclick = () => { zoom = Math.min(3, zoom + 0.2); screenImg.style.transform = `scale(${zoom})`; showToast(`🔍 ${Math.round(zoom * 100)}%`); closeQuickPanel(); };
+        document.getElementById('zoomOutBtn').onclick = () => { zoom = Math.max(0.5, zoom - 0.2); screenImg.style.transform = `scale(${zoom})`; showToast(`🔍 ${Math.round(zoom * 100)}%`); closeQuickPanel(); };
+        document.getElementById('resetZoomBtn').onclick = () => { zoom = 1; screenImg.style.transform = 'scale(1)'; showToast('🔍 100%'); closeQuickPanel(); };
+        
+        searchInput.addEventListener('input', () => renderComputerList());
+        document.getElementById('adminBtn').onclick = () => { window.open('/admin.html', '_blank'); };
+        
+        document.addEventListener('keydown', (e) => {
+            if (e.ctrlKey && e.key === 'k') { e.preventDefault(); toggleKeyboard(); }
+            if (e.ctrlKey && e.key === 'l') { e.preventDefault(); openModal('lockModal'); }
+            if (e.ctrlKey && e.key === 'u') { e.preventDefault(); openModal('unlockModal'); }
+            if (e.ctrlKey && e.key === 'm') { e.preventDefault(); openModal('messageModal'); }
+            if (e.ctrlKey && e.key === 'w') { e.preventDefault(); openModal('webModal'); }
+            if (e.ctrlKey && e.key === 'q') { e.preventDefault(); toggleQuickPanel(); }
+            if (e.ctrlKey && e.key === 'r') { e.preventDefault(); if (currentMachineId) { screenImg.src = ''; sendCommand('ping', {}); showToast('🔄 Đang làm mới...'); } }
+            if (e.ctrlKey && e.key === 'i') { e.preventDefault(); openModal('infoModal'); }
+            if (e.ctrlKey && e.key === 'b') { e.preventDefault(); toggleSidebar(); }
+            if (e.key === 'F11') { e.preventDefault(); document.documentElement.requestFullscreen(); }
+            if (e.key === 'F1') { e.preventDefault(); showToast('📖 Hướng dẫn: Click chuột để điều khiển, dùng bàn phím ảo để gõ'); }
+        });
+    }
+    
+    function toggleQuickPanel() { quickPanel.classList.toggle('open'); closeMenuDropdown(); }
+    function closeQuickPanel() { quickPanel.classList.remove('open'); }
+    function bindEvents() { screenImg.addEventListener('contextmenu', (e) => e.preventDefault()); screenImg.addEventListener('mousedown', handleMouseDown); }
+    function fetchComputers() { fetch('/api/computers').then(res => res.json()).then(data => { computers.clear(); data.forEach(comp => computers.set(comp.machine_id, comp)); renderComputerList(); }).catch(err => console.error(err)); }
+    
+    function init() {
+        bindEvents(); initControls(); connectWebSocket(); fetchComputers(); applySettings(); updateRecentCommandsUI(); updateSavedMacrosUI();
+        const savedColor = localStorage.getItem('accentColor'); if (savedColor) document.documentElement.style.setProperty('--accent', savedColor);
+        setInterval(fetchComputers, 5000);
+    }
+    init();
+</script>
+</body>
+</html>

@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Panel - Remote Desktop Manager</title>
+    <link rel="icon" href="img/GD.png">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-dark: #0a0a0a;
+            --bg-card: #141414;
+            --bg-elevated: #1a1a1a;
+            --accent: #00ff88;
+            --accent-blue: #00aaff;
+            --accent-purple: #aa66ff;
+            --danger: #ff3b30;
+            --warning: #ffaa44;
+            --text-primary: #ffffff;
+            --text-secondary: #888888;
+            --border-light: rgba(255,255,255,0.1);
+        }
+
+        body {
+            font-family: -apple-system, 'SF Pro Text', system-ui, sans-serif;
+            background: var(--bg-dark);
+            color: var(--text-primary);
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1400px;
+            margin: 0 auto;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+            padding-bottom: 20px;
+            border-bottom: 1px solid var(--border-light);
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .title {
+            font-size: 28px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--accent-purple));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+
+        .back-btn {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            padding: 10px 20px;
+            border-radius: 12px;
+            color: var(--text-primary);
+            cursor: pointer;
+            text-decoration: none;
+            display: inline-flex;
+            align-items: center;
+            gap: 8px;
+            transition: all 0.2s;
+        }
+
+        .back-btn:hover {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .stats-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 20px;
+            margin-bottom: 30px;
+        }
+
+        .stat-card {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            border: 1px solid var(--border-light);
+            transition: transform 0.2s;
+        }
+
+        .stat-card:hover {
+            transform: translateY(-2px);
+            border-color: var(--accent);
+        }
+
+        .stat-value {
+            font-size: 36px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+
+        .stat-label {
+            color: var(--text-secondary);
+            margin-top: 8px;
+        }
+
+        .computers-table {
+            background: var(--bg-card);
+            border-radius: 16px;
+            overflow: auto;
+            border: 1px solid var(--border-light);
+            max-height: 500px;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            padding: 12px 16px;
+            text-align: left;
+            border-bottom: 1px solid var(--border-light);
+        }
+
+        th {
+            background: var(--bg-elevated);
+            color: var(--accent);
+            font-weight: 600;
+            position: sticky;
+            top: 0;
+        }
+
+        tr:hover {
+            background: rgba(0, 255, 136, 0.05);
+        }
+
+        .status-online {
+            color: var(--accent);
+        }
+
+        .status-offline {
+            color: var(--danger);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+        }
+
+        .action-btn {
+            background: var(--bg-elevated);
+            border: none;
+            padding: 6px 12px;
+            border-radius: 8px;
+            color: var(--text-primary);
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.1s;
+        }
+
+        .action-btn:hover {
+            background: var(--accent);
+            color: #000;
+            transform: translateY(-2px);
+        }
+
+        .command-panel {
+            background: var(--bg-card);
+            border-radius: 16px;
+            padding: 20px;
+            margin-top: 20px;
+            border: 1px solid var(--border-light);
+        }
+
+        .command-panel h3 {
+            margin-bottom: 16px;
+            color: var(--accent);
+        }
+
+        .command-group {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .command-input {
+            flex: 1;
+            padding: 12px 16px;
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            border-radius: 12px;
+            color: var(--text-primary);
+            font-size: 14px;
+        }
+
+        .command-input:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .quick-commands {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+
+        .quick-cmd {
+            background: var(--bg-elevated);
+            border: 1px solid var(--border-light);
+            padding: 8px 16px;
+            border-radius: 10px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: all 0.1s;
+        }
+
+        .quick-cmd:hover {
+            background: var(--accent);
+            color: #000;
+        }
+
+        .selected-machine {
+            background: rgba(0, 255, 136, 0.1);
+            padding: 10px 16px;
+            border-radius: 12px;
+            margin-bottom: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 10px;
+        }
+
+        .selected-machine span {
+            color: var(--accent);
+            font-weight: 600;
+        }
+
+        .clear-selection {
+            background: var(--danger);
+            border: none;
+            padding: 4px 12px;
+            border-radius: 8px;
+            color: white;
+            cursor: pointer;
+            font-size: 12px;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--bg-card);
+            border: 1px solid var(--accent);
+            padding: 12px 20px;
+            border-radius: 12px;
+            color: var(--accent);
+            z-index: 1000;
+            transform: translateX(400px);
+            transition: transform 0.3s;
+        }
+
+        .toast.show {
+            transform: translateX(0);
+        }
+
+        .loading {
+            text-align: center;
+            padding: 40px;
+            color: var(--text-secondary);
+        }
+
+        @media (max-width: 768px) {
+            body {
+                padding: 10px;
+            }
+            .stats-grid {
+                grid-template-columns: repeat(2, 1fr);
+            }
+            .computers-table {
+                font-size: 12px;
+            }
+            th, td {
+                padding: 8px 10px;
+            }
+            .action-buttons {
+                flex-direction: column;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <div class="title">🛡️ Admin Panel - Quản lý máy tính</div>
+            <a href="/" class="back-btn">← Quay lại Dashboard</a>
+        </div>
+
+        <div class="stats-grid">
+            <div class="stat-card">
+                <div class="stat-value" id="totalComputers">0</div>
+                <div class="stat-label">Tổng số máy tính</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="onlineComputers">0</div>
+                <div class="stat-label">Đang online</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="offlineComputers">0</div>
+                <div class="stat-label">Đang offline</div>
+            </div>
+            <div class="stat-card">
+                <div class="stat-value" id="activeSessions">0</div>
+                <div class="stat-label">Active Sessions</div>
+            </div>
+        </div>
+
+        <div class="computers-table">
+            <table>
+                <thead>
+                    <tr>
+                        <th>Trạng thái</th>
+                        <th>Tên máy tính</th>
+                        <th>ID</th>
+                        <th>IP Address</th>
+                        <th>Kết nối lúc</th>
+                        <th>Heartbeat cuối</th>
+                        <th>Thao tác</th>
+                    </tr>
+                </thead>
+                <tbody id="computersTableBody">
+                    <tr><td colspan="7" class="loading">⏳ Đang tải danh sách máy tính...</td></tr>
+                </tbody>
+            </table>
+        </div>
+
+        <!-- Selected Machine Display -->
+        <div id="selectedMachineDisplay" class="selected-machine" style="display: none;">
+            <div>📌 Máy đang chọn: <span id="selectedMachineName"></span></div>
+            <button class="clear-selection" onclick="clearSelectedMachine()">Bỏ chọn</button>
+        </div>
+
+        <div class="command-panel">
+            <h3>📢 Gửi lệnh đến tất cả máy tính</h3>
+            <div class="command-group">
+                <input type="text" class="command-input" id="broadcastMessage" placeholder="Nhập tin nhắn cần gửi đến tất cả máy...">
+                <button class="action-btn" id="sendBroadcastBtn" style="background: var(--accent); color: #000; font-weight: 600;">💬 Gửi tin nhắn</button>
+            </div>
+            <div class="quick-commands">
+                <span class="quick-cmd" onclick="quickMessage('Chào bạn!')">👋 Chào</span>
+                <span class="quick-cmd" onclick="quickMessage('Cảm ơn bạn!')">🙏 Cảm ơn</span>
+                <span class="quick-cmd" onclick="quickMessage('Xin lỗi vì sự bất tiện')">😔 Xin lỗi</span>
+                <span class="quick-cmd" onclick="quickMessage('Đang bảo trì hệ thống, vui lòng đợi!')">🔧 Bảo trì</span>
+                <span class="quick-cmd" onclick="quickMessage('Hệ thống sẽ khởi động lại sau 5 phút')">🔄 Khởi động</span>
+            </div>
+            <div class="command-group">
+                <button class="action-btn" onclick="broadcastCommand('lock_screen', {duration: 5, message: 'Bảo trì hệ thống', sender: 'Admin'})">🔒 Khóa tất cả (5 phút)</button>
+                <button class="action-btn" onclick="broadcastCommand('lock_screen', {duration: 0, message: 'Khóa vĩnh viễn do bảo trì', sender: 'Admin'})">🔒 Khóa vĩnh viễn</button>
+                <button class="action-btn" onclick="broadcastCommand('unlock_screen', {sender: 'Admin'})">🔓 Mở khóa tất cả</button>
+                <button class="action-btn" onclick="broadcastCommand('key_press', {key: 'f5'})">🔄 Refresh tất cả</button>
+                <button class="action-btn" onclick="showWebPopup()">🌐 Mở web tất cả</button>
+                <button class="action-btn" onclick="broadcastCommand('hotkey', {keys: ['win', 'd']})">🏠 Desktop tất cả</button>
+            </div>
+        </div>
+
+        <div class="command-panel">
+            <h3>⚡ Lệnh nhanh cho máy đang chọn</h3>
+            <div class="command-group">
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'enter'})">↵ Enter</button>
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'esc'})">✕ ESC</button>
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'space'})">␣ Space</button>
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'tab'})">↹ Tab</button>
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'backspace'})">⌫ Backspace</button>
+                <button class="action-btn" onclick="sendToSelected('key_press', {key: 'delete'})">⌦ Delete</button>
+            </div>
+            <div class="command-group">
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'c']})">📋 Copy</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'v']})">📌 Paste</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'x']})">✂️ Cut</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'z']})">↩️ Undo</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'y']})">↪️ Redo</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['ctrl', 'a']})">✅ Select all</button>
+            </div>
+            <div class="command-group">
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['alt', 'tab']})">🔄 Alt+Tab</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['win', 'd']})">🏠 Desktop</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['win', 'e']})">📁 Explorer</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['win', 'r']})">⚙️ Run</button>
+                <button class="action-btn" onclick="sendToSelected('hotkey', {keys: ['alt', 'f4']})">❌ Close</button>
+            </div>
+            <div class="command-group">
+                <input type="text" class="command-input" id="customCommand" placeholder="Nhập lệnh tùy chỉnh (key_press:enter, hotkey:ctrl+c, send_message:Hello, text:Hello)">
+                <button class="action-btn" onclick="sendCustomCommand()">▶️ Gửi</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+
+    <script>
+        let computers = [];
+        let selectedMachineId = null;
+        let selectedMachineName = null;
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            toast.textContent = msg;
+            toast.style.borderColor = isError ? '#ff3b30' : '#00ff88';
+            toast.style.color = isError ? '#ff3b30' : '#00ff88';
+            toast.classList.add('show');
+            setTimeout(() => toast.classList.remove('show'), 3000);
+        }
+
+        function formatTime(isoString) {
+            if (!isoString) return 'N/A';
+            const date = new Date(isoString);
+            return date.toLocaleString('vi-VN');
+        }
+
+        function updateStats() {
+            const online = computers.filter(c => c.status === 'online').length;
+            const offline = computers.filter(c => c.status !== 'online').length;
+            document.getElementById('totalComputers').textContent = computers.length;
+            document.getElementById('onlineComputers').textContent = online;
+            document.getElementById('offlineComputers').textContent = offline;
+            document.getElementById('activeSessions').textContent = online;
+        }
+
+        function updateSelectedDisplay() {
+            const display = document.getElementById('selectedMachineDisplay');
+            const nameSpan = document.getElementById('selectedMachineName');
+            if (selectedMachineId && selectedMachineName) {
+                display.style.display = 'flex';
+                nameSpan.textContent = selectedMachineName;
+            } else {
+                display.style.display = 'none';
+            }
+        }
+
+        function clearSelectedMachine() {
+            selectedMachineId = null;
+            selectedMachineName = null;
+            updateSelectedDisplay();
+            renderTable();
+            showToast('✅ Đã bỏ chọn máy');
+        }
+
+        function renderTable() {
+            const tbody = document.getElementById('computersTableBody');
+            if (computers.length === 0) {
+                tbody.innerHTML = '<tr><td colspan="7" style="text-align: center;">📭 Không có máy tính nào đang kết nối</td></tr>';
+                return;
+            }
+
+            tbody.innerHTML = computers.map(comp => `
+                <tr style="${selectedMachineId === comp.machine_id ? 'background: rgba(0,255,136,0.15);' : ''}">
+                    <td class="${comp.status === 'online' ? 'status-online' : 'status-offline'}">
+                        ${comp.status === 'online' ? '🟢 Online' : '🔴 Offline'}
+                    </td>
+                    <td>
+                        <strong>${escapeHtml(comp.machine_name)}</strong>
+                        ${comp.status === 'online' ? '<br><small style="color: var(--accent);">🖱️ Click "Chọn" để điều khiển</small>' : ''}
+                    </td>
+                    <td><code>${comp.machine_id.substring(0, 12)}...</code></td>
+                    <td>${comp.ip || 'N/A'}</td>
+                    <td>${formatTime(comp.connected_at)}</td>
+                    <td>${formatTime(comp.last_heartbeat)}</td>
+                    <td class="action-buttons">
+                        <button class="action-btn" onclick="sendCommand('${comp.machine_id}', 'send_message', {message: prompt('Nhập tin nhắn:', 'Tin nhắn từ Admin'), sender: 'Admin'})">💬</button>
+                        <button class="action-btn" onclick="sendCommand('${comp.machine_id}', 'lock_screen', {duration: 5, message: prompt('Lý do khóa:', 'Bảo trì hệ thống'), sender: 'Admin'})">🔒</button>
+                        <button class="action-btn" onclick="sendCommand('${comp.machine_id}', 'unlock_screen', {sender: 'Admin'})">🔓</button>
+                        <button class="action-btn" onclick="sendCommand('${comp.machine_id}', 'open_url', {url: prompt('URL:', 'https://www.google.com')})">🌐</button>
+                        <button class="action-btn" onclick="selectMachine('${comp.machine_id}', '${escapeHtml(comp.machine_name)}')">📌 Chọn</button>
+                    </td>
+                </tr>
+            `).join('');
+            updateStats();
+        }
+
+        function selectMachine(machineId, machineName) {
+            const computer = computers.find(c => c.machine_id === machineId);
+            if (!computer || computer.status !== 'online') {
+                showToast(`❌ Máy ${machineName} không online`, true);
+                return;
+            }
+            selectedMachineId = machineId;
+            selectedMachineName = machineName;
+            updateSelectedDisplay();
+            renderTable();
+            showToast(`✅ Đã chọn máy: ${machineName}`);
+        }
+
+        function sendToSelected(command, params = {}) {
+            if (!selectedMachineId) {
+                showToast('⚠️ Vui lòng chọn máy tính trước', true);
+                return;
+            }
+            sendCommand(selectedMachineId, command, params);
+        }
+
+        function sendCustomCommand() {
+            const cmdInput = document.getElementById('customCommand').value.trim();
+            if (!cmdInput) {
+                showToast('⚠️ Vui lòng nhập lệnh', true);
+                return;
+            }
+            
+            let command, params;
+            if (cmdInput.startsWith('key_press:')) {
+                command = 'key_press';
+                params = { key: cmdInput.substring(10) };
+            } else if (cmdInput.startsWith('hotkey:')) {
+                command = 'hotkey';
+                params = { keys: cmdInput.substring(7).split('+') };
+            } else if (cmdInput.startsWith('send_message:')) {
+                command = 'send_message';
+                params = { message: cmdInput.substring(13), sender: 'Admin' };
+            } else if (cmdInput.startsWith('text:')) {
+                command = 'key_type';
+                params = { text: cmdInput.substring(5) };
+            } else {
+                showToast('⚠️ Lệnh không hợp lệ. Dùng: key_press:enter, hotkey:ctrl+c, send_message:Hello, text:Hello', true);
+                return;
+            }
+            
+            if (selectedMachineId) {
+                sendCommand(selectedMachineId, command, params);
+            } else {
+                broadcastCommand(command, params);
+            }
+            showToast(`✅ Đã gửi: ${cmdInput}`);
+            document.getElementById('customCommand').value = '';
+        }
+
+        function quickMessage(message) {
+            document.getElementById('broadcastMessage').value = message;
+            broadcastMessage();
+        }
+
+        function escapeHtml(text) {
+            if (!text) return '';
+            const div = document.createElement('div');
+            div.textContent = text;
+            return div.innerHTML;
+        }
+
+        function sendCommand(machineId, command, params = {}) {
+            console.log(`📤 Sending command to ${machineId}: ${command}`, params);
+            
+            fetch(`/api/command/${machineId}`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command, params })
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    showToast(`✅ Lệnh "${command}" đã gửi`);
+                } else {
+                    showToast(`❌ Lỗi: ${data.error}`, true);
+                }
+            })
+            .catch(err => {
+                console.error('Send error:', err);
+                showToast(`❌ Lỗi: ${err.message}`, true);
+            });
+        }
+
+        function broadcastCommand(command, params = {}) {
+            console.log(`📢 Broadcasting command: ${command}`, params);
+            
+            fetch('/api/command/all', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ command, params })
+            })
+            .then(res => {
+                if (!res.ok) {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+                return res.json();
+            })
+            .then(data => {
+                if (data.success) {
+                    showToast(`✅ Lệnh "${command}" đã gửi đến ${data.sent}/${data.total} máy`);
+                } else {
+                    showToast(`❌ Lỗi: ${data.error}`, true);
+                }
+            })
+            .catch(err => {
+                console.error('Broadcast error:', err);
+                showToast(`❌ Lỗi: ${err.message}`, true);
+            });
+        }
+
+        function broadcastMessage() {
+            const message = document.getElementById('broadcastMessage').value;
+            if (!message.trim()) {
+                showToast('⚠️ Vui lòng nhập tin nhắn', true);
+                return;
+            }
+            broadcastCommand('send_message', { message: message.trim(), sender: 'Admin' });
+            document.getElementById('broadcastMessage').value = '';
+        }
+
+        function showWebPopup() {
+            const url = prompt('Nhập URL cần mở trên tất cả máy:', 'https://www.google.com');
+            if (url) {
+                broadcastCommand('open_url', { url: url });
+            }
+        }
+
+        function fetchComputers() {
+            fetch('/api/computers')
+                .then(res => res.json())
+                .then(data => {
+                    computers = data;
+                    renderTable();
+                })
+                .catch(err => console.error('Error fetching computers:', err));
+        }
+
+        // Event listeners
+        document.getElementById('broadcastMessage').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') broadcastMessage();
+        });
+
+        document.getElementById('customCommand').addEventListener('keypress', (e) => {
+            if (e.key === 'Enter') sendCustomCommand();
+        });
+
+        document.getElementById('sendBroadcastBtn').onclick = broadcastMessage;
+
+        // Initial load
+        fetchComputers();
+        setInterval(fetchComputers, 5000);
+    </script>
+</body>
+</html>
